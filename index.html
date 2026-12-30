@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>서울맵 버스 노선도와 IBIS 코드</title>
+<meta name="claude:search" content="OMSI 2 서울맵 버스 노선 안내 페이지입니다. 노선마다 실제 거리 위에 그린 노선도, 방면별 IBIS 입력 코드, 운행 주의사항을 보여 주고, 이름으로 찾거나 종류별로 거를 수 있습니다. 카페 게시글처럼 노선 색 제목 띠와 지도로 구성된 노선 목록입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -30,6 +31,7 @@ main{max-width:1240px;margin:auto;padding:20px 16px 60px;display:grid;gap:34px}
 .card{display:grid;gap:14px}
 .ttl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 .ttl h2{margin:0;font-size:clamp(22px,3vw,30px);line-height:1.2;font-weight:900;color:#fff;padding:4px 12px;border-radius:4px}
+.cp{font:inherit;font-size:14px;min-height:40px;padding:6px 14px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
 .body{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start}
 .map{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;padding:0;cursor:zoom-in;display:block;width:100%}
 .map img{display:block;width:100%;height:auto}
@@ -78,9 +80,12 @@ const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KINDS=[['전체',''],['간선','#3a56a6'],['지선','#6aa843'],['광역','#e60012'],['순환','#e6a500'],['심야','#2f3a7a'],['경기','#00916d'],['부천','#29a8e0'],['마을','#7cb342']];
 let rows=[],kind='';
+function cafe(r){
+  return [r.title,'',...r.ibis.map(x=>`${x.to} 방면: ${x.code}`),...(r.notes.length?['','주의사항',...r.notes.map(n=>'- '+n)]:[])].join('\n');
+}
 function card(r,i){
   return `<section class="card" id="l${i}">
-<div class="ttl"><h2 style="background:${esc(r.c)}">${esc(r.title)}</h2></div>
+<div class="ttl"><h2 style="background:${esc(r.c)}">${esc(r.title)}</h2><button class="cp" data-i="${i}">카페 글 복사</button></div>
 <div class="body">
 <button class="map" data-src="img/${encodeURIComponent(r.n)}.jpg" aria-label="${esc(r.n)}번 노선도 크게 보기"><img loading="lazy" src="img/${encodeURIComponent(r.n)}.jpg" alt="${esc(r.n)}번 노선도"></button>
 <div class="side">
@@ -103,7 +108,11 @@ $('dx').addEventListener('click',()=>$('dlg').close());
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close();});
 $('list').addEventListener('click',async e=>{
   const m=e.target.closest('.map');if(m)return open(m.dataset.src);
+  const b=e.target.closest('.cp');if(!b)return;
+  try{await navigator.clipboard.writeText(cafe(rows[b.dataset.i]));b.textContent='복사했습니다';}catch{b.textContent='복사가 막혔습니다';}
+  setTimeout(()=>b.textContent='카페 글 복사',1800);
 });
+addEventListener('claude:export',e=>e.detail.setRows('#list',rows.map(r=>({'노선':r.title,'IBIS':r.ibis.map(x=>`${x.to} 방면 ${x.code}`).join(', '),'주의사항':r.notes.join(' / ')}))));
 fetch('lines.json').then(r=>r.json()).then(d=>{rows=d;draw();if(location.hash){const t=document.querySelector(location.hash);if(t)t.scrollIntoView();}}).catch(()=>{$('list').innerHTML='<p class="none">노선 목록을 불러오지 못했습니다.</p>';});
 }
 </script>
